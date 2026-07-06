@@ -1,0 +1,53 @@
+import pandas as pd
+
+from mapper.engine import run
+from mapper.policy_rules import PolicyRules
+
+
+def _canonical(rows):
+    cols = ["policy_id", "holder", "country", "premium",
+            "currency", "start_date", "term_months"]
+    return pd.DataFrame(rows, columns=cols)
+
+
+def test_computation_rules_add_derived_fields():
+    df = _canonical([("P1", "A", "GB", 100.0, "GBP", "2025-01-01", 12)])
+    result = run(df, PolicyRules())
+    row = result.valid.iloc[0]
+    assert row["premium_eur"] == 117.0            # 100 * 1.17
+    assert row["annualized_premium_eur"] == 117.0  # 12-month term
+    assert row["policy_year"] == 2025
+
+
+def test_validation_splits_valid_and_rejected():
+    df = _canonical(
+        [
+            ("P1", "A", "GB", 100.0, "GBP", "2025-01-01", 12),   # valid
+            (None, "B", "FR", 50.0, "EUR", "2025-01-01", 12),    # no id
+            ("P3", "C", "US", -5.0, "USD", "2025-01-01", 12),    # negative
+            ("P4", "D", "DE", 10.0, "JPY", "2025-01-01", 12),    # bad currency
+            ("P5", "E", "US", 10.0, "USD", "2025-01-01", 72),    # term too long
+        ]
+    )
+    result = run(df, PolicyRules())
+
+    assert result.report["valid_rows"] == 1
+    assert result.report["rejected_rows"] == 4
+    reasons = set(result.rejected["rejected_by"])
+    assert reasons == {
+        "policy_id_present",
+        "premium_positive",
+        "currency_accepted",
+        "term_in_range",
+    }
+
+
+def test_report_counts_failures_per_rule():
+    df = _canonical(
+        [
+            ("P1", "A", "GB", -1.0, "GBP", "2025-01-01", 12),
+            ("P2", "B", "GB", -2.0, "GBP", "2025-01-01", 12),
+        ]
+    )
+    result = run(df, PolicyRules())
+    assert result.report["failures_by_rule"]["premium_positive"] == 2

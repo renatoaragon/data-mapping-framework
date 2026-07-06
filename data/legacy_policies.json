@@ -1,0 +1,5 @@
+[
+  {"id": "LEG-100", "holder_name": "Umbrella Corp", "country_code": "FR", "premium_amount": "890.00", "currency": "eur", "start": "2025-01-05", "duration_months": "12"},
+  {"id": "LEG-101", "holder_name": "Soylent", "country_code": "de", "premium_amount": "2100", "currency": "JPY", "start": "2025-02-12", "duration_months": "36"},
+  {"id": null, "holder_name": "No Id Co", "country_code": "pt", "premium_amount": "300", "currency": "EUR", "start": "2025-03-01", "duration_months": "12"}
+]

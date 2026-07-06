@@ -1,0 +1,5 @@
+PolicyNo,Client,Ctry,GrossPremium,Ccy,InceptionDate,TermMonths
+BRK-001,Acme Ltd,gb,1200.00,GBP,2025-01-15,12
+BRK-002,Globex,us,3400.50,usd,2025-02-01,24
+BRK-003,Wonka,pt,500.00,EUR,2025-03-10,12
+BRK-004,Initech,gb,-50.00,GBP,2025-01-20,12
