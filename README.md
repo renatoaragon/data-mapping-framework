@@ -66,6 +66,14 @@ You'll see all four sources ingested into the canonical model, the valid rows
 (with derived `premium_eur`, `annualized_premium_eur`, `policy_year`), and the
 rejected rows each tagged with the rule that failed.
 
+## Run with Docker
+
+A container image is published to the GitHub Container Registry on every push:
+
+```bash
+docker run --rm ghcr.io/renatoaragon/data-mapping-framework:latest
+```
+
 ## Extending it
 
 ```python
