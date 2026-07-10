@@ -51,7 +51,13 @@ class ResultData:
 
 
 def run(df: pd.DataFrame, rules: BusinessRules) -> ResultData:
-    """Apply computation rules, then validation rules, splitting valid/rejected."""
+    """Apply computation rules, then validation rules, splitting valid/rejected.
+
+    ``rejected_by`` names **every** rule the row violated ("; "-separated, in
+    rule order), not just the first: an error report that only names the first
+    violation forces a fix-resubmit-fail-again cycle per rule, while naming all
+    of them lets the sender fix the whole row in one pass.
+    """
     out = df.copy()
 
     for cr in rules.get_computation_rules():
@@ -65,7 +71,9 @@ def run(df: pd.DataFrame, rules: BusinessRules) -> ResultData:
         ok = vr.check(out).fillna(False).astype(bool)
         failed = ~ok
         failures_by_rule[vr.name] = int(failed.sum())
-        reason = reason.mask(failed & (reason == ""), vr.name)
+        # Append this rule to the row's reasons ("" -> name, "a" -> "a; name").
+        prefixed = reason.where(reason == "", reason + "; ")
+        reason = reason.mask(failed, prefixed + vr.name)
         passes &= ok
 
     valid = out[passes].reset_index(drop=True)
