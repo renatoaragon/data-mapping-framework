@@ -64,7 +64,10 @@ PYTHONPATH=src python -m mapper.app
 
 You'll see all four sources ingested into the canonical model, the valid rows
 (with derived `premium_eur`, `annualized_premium_eur`, `policy_year`), and the
-rejected rows each tagged with the rule that failed.
+rejected rows each tagged with **every rule they violated** ("; "-separated, in
+rule order) — an error report that only names the first violation forces one
+fix-resubmit cycle per rule; naming all of them lets the sender fix the whole
+row in one pass.
 
 ## Run with Docker
 

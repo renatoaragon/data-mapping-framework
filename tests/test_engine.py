@@ -51,3 +51,36 @@ def test_report_counts_failures_per_rule():
     )
     result = run(df, PolicyRules())
     assert result.report["failures_by_rule"]["premium_positive"] == 2
+
+
+def test_rejected_by_lists_every_violated_rule():
+    # One row, three violations: negative premium, unknown currency, term
+    # out of range. The error report must name all three (in rule order),
+    # so the sender can fix the whole row in one pass.
+    df = _canonical([("P1", "A", "GB", -5.0, "JPY", "2025-01-01", 72)])
+    result = run(df, PolicyRules())
+
+    assert result.rejected.iloc[0]["rejected_by"] == (
+        "premium_positive; currency_accepted; term_in_range"
+    )
+
+
+def test_single_violation_stays_a_single_name():
+    df = _canonical([("P1", "A", "GB", -5.0, "GBP", "2025-01-01", 12)])
+    result = run(df, PolicyRules())
+    assert result.rejected.iloc[0]["rejected_by"] == "premium_positive"
+
+
+def test_every_input_row_lands_in_valid_or_rejected():
+    # Conservation across the split: nothing dropped, nothing duplicated.
+    df = _canonical(
+        [
+            ("P1", "A", "GB", 100.0, "GBP", "2025-01-01", 12),
+            (None, "B", "FR", 50.0, "EUR", "2025-01-01", 12),
+            ("P3", "C", "US", -5.0, "JPY", "2025-01-01", 99),
+        ]
+    )
+    result = run(df, PolicyRules())
+
+    assert len(result.valid) + len(result.rejected) == len(df)
+    assert result.report["valid_rows"] + result.report["rejected_rows"] == len(df)
