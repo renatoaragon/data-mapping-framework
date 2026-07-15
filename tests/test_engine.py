@@ -1,6 +1,6 @@
 import pandas as pd
 
-from mapper.engine import run
+from mapper.engine import run, write_rejects
 from mapper.policy_rules import PolicyRules
 
 
@@ -69,6 +69,38 @@ def test_single_violation_stays_a_single_name():
     df = _canonical([("P1", "A", "GB", -5.0, "GBP", "2025-01-01", 12)])
     result = run(df, PolicyRules())
     assert result.rejected.iloc[0]["rejected_by"] == "premium_positive"
+
+
+def test_write_rejects_roundtrips_with_reasons(tmp_path):
+    df = _canonical(
+        [
+            ("P1", "A", "GB", 100.0, "GBP", "2025-01-01", 12),   # valid
+            ("P2", "B", "GB", -5.0, "JPY", "2025-01-01", 12),    # 2 violations
+        ]
+    )
+    result = run(df, PolicyRules())
+    path = tmp_path / "out" / "rejects.csv"  # parent dir created by the writer
+
+    written = write_rejects(result.rejected, str(path))
+
+    assert written == 1
+    back = pd.read_csv(path)
+    assert len(back) == 1
+    assert back.iloc[0]["policy_id"] == "P2"
+    assert back.iloc[0]["rejected_by"] == "premium_positive; currency_accepted"
+
+
+def test_write_rejects_empty_still_writes_a_file(tmp_path):
+    df = _canonical([("P1", "A", "GB", 100.0, "GBP", "2025-01-01", 12)])
+    result = run(df, PolicyRules())
+    path = tmp_path / "rejects.csv"
+
+    written = write_rejects(result.rejected, str(path))
+
+    # Present-but-empty says "all accepted"; a missing file says nothing.
+    assert written == 0
+    assert path.exists()
+    assert len(pd.read_csv(path)) == 0
 
 
 def test_every_input_row_lands_in_valid_or_rejected():

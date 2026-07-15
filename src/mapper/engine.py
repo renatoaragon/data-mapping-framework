@@ -2,6 +2,7 @@
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from pathlib import Path
 
 import pandas as pd
 
@@ -88,3 +89,18 @@ def run(df: pd.DataFrame, rules: BusinessRules) -> ResultData:
         "failures_by_rule": failures_by_rule,
     }
     return ResultData(valid=valid, rejected=rejected, report=report)
+
+
+def write_rejects(rejected: pd.DataFrame, path: str) -> int:
+    """Write the rejection report to CSV; return the number of rows written.
+
+    This is the error file that goes back to whoever sent the data: every
+    rejected row with its full content and the complete list of rules it
+    violated (``rejected_by``), so the sender can fix everything in one pass.
+    Written even when empty — a present-but-empty file says "all accepted",
+    while a missing file says nothing at all.
+    """
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    rejected.to_csv(p, index=False)
+    return int(len(rejected))
