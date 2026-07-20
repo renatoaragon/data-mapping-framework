@@ -71,6 +71,37 @@ def test_single_violation_stays_a_single_name():
     assert result.rejected.iloc[0]["rejected_by"] == "premium_positive"
 
 
+def test_report_breaks_down_acceptance_by_source():
+    # Two sources: one clean, one sending a negative premium. The global rate
+    # would say "75% fine"; the breakdown names the broken integration.
+    cols = ["source", "policy_id", "holder", "country", "premium",
+            "currency", "start_date", "term_months"]
+    df = pd.DataFrame(
+        [
+            ("broker_csv", "P1", "A", "GB", 100.0, "GBP", "2025-01-01", 12),
+            ("broker_csv", "P2", "B", "GB", 200.0, "GBP", "2025-01-01", 12),
+            ("legacy_json", "P3", "C", "FR", 50.0, "EUR", "2025-01-01", 12),
+            ("legacy_json", "P4", "D", "FR", -5.0, "EUR", "2025-01-01", 12),
+        ],
+        columns=cols,
+    )
+
+    by_source = run(df, PolicyRules()).report["by_source"]
+
+    assert by_source["broker_csv"]["acceptance_pct"] == 100.0
+    assert by_source["legacy_json"] == {
+        "input_rows": 2,
+        "valid_rows": 1,
+        "rejected_rows": 1,
+        "acceptance_pct": 50.0,
+    }
+
+
+def test_report_without_a_source_column_is_empty_not_missing():
+    df = _canonical([("P1", "A", "GB", 100.0, "GBP", "2025-01-01", 12)])
+    assert run(df, PolicyRules()).report["by_source"] == {}
+
+
 def test_write_rejects_roundtrips_with_reasons(tmp_path):
     df = _canonical(
         [
