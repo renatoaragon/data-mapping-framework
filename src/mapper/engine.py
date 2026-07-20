@@ -87,8 +87,32 @@ def run(df: pd.DataFrame, rules: BusinessRules) -> ResultData:
         "valid_rows": int(len(valid)),
         "rejected_rows": int(len(rejected)),
         "failures_by_rule": failures_by_rule,
+        "by_source": _summarize_by_source(out, passes),
     }
     return ResultData(valid=valid, rejected=rejected, report=report)
+
+
+def _summarize_by_source(rows: pd.DataFrame, passes: pd.Series) -> dict:
+    """Per-source acceptance, so a failing integration is visible at a glance.
+
+    A global rejection rate hides the case that matters: one source broken
+    while the rest are fine. Sources are reported even at 100% acceptance,
+    because a source that suddenly stops sending is itself the signal.
+    """
+    if "source" not in rows.columns:
+        return {}
+
+    summary = {}
+    for source, group in rows.groupby("source", sort=True):
+        total = int(len(group))
+        accepted = int(passes.loc[group.index].sum())
+        summary[str(source)] = {
+            "input_rows": total,
+            "valid_rows": accepted,
+            "rejected_rows": total - accepted,
+            "acceptance_pct": round(100.0 * accepted / total, 1) if total else 0.0,
+        }
+    return summary
 
 
 def write_rejects(rejected: pd.DataFrame, path: str) -> int:
