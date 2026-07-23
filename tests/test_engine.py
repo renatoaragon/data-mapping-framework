@@ -1,6 +1,6 @@
 import pandas as pd
 
-from mapper.engine import run, write_rejects
+from mapper.engine import detect_key_conflicts, run, write_rejects
 from mapper.policy_rules import PolicyRules
 
 
@@ -100,6 +100,46 @@ def test_report_breaks_down_acceptance_by_source():
 def test_report_without_a_source_column_is_empty_not_missing():
     df = _canonical([("P1", "A", "GB", 100.0, "GBP", "2025-01-01", 12)])
     assert run(df, PolicyRules()).report["by_source"] == {}
+
+
+def test_detects_a_policy_id_from_two_sources():
+    canonical = pd.DataFrame(
+        [
+            ("broker_csv",  "P1", 100.0),
+            ("legacy_json", "P1", 105.0),   # same policy, second source -> conflict
+            ("broker_csv",  "P2", 50.0),    # single source -> fine
+        ],
+        columns=["source", "policy_id", "premium"],
+    )
+
+    conflicts = detect_key_conflicts(canonical)
+
+    assert list(conflicts["policy_id"]) == ["P1"]
+    row = conflicts.iloc[0]
+    assert row["sources"] == ["broker_csv", "legacy_json"]
+    assert row["source_count"] == 2
+    assert row["row_count"] == 2
+
+
+def test_no_conflicts_when_keys_are_source_unique():
+    canonical = pd.DataFrame(
+        [("broker_csv", "P1", 100.0), ("legacy_json", "P2", 50.0)],
+        columns=["source", "policy_id", "premium"],
+    )
+    assert detect_key_conflicts(canonical).empty
+
+
+def test_report_counts_key_conflicts():
+    # P9 arrives from two sources; the report surfaces the count.
+    df = pd.DataFrame(
+        [
+            ("broker_csv",  "P9", "A", "GB", 100.0, "GBP", "2025-01-01", 12),
+            ("legacy_json", "P9", "A", "FR", 100.0, "EUR", "2025-01-01", 12),
+        ],
+        columns=["source", "policy_id", "holder", "country", "premium",
+                 "currency", "start_date", "term_months"],
+    )
+    assert run(df, PolicyRules()).report["key_conflicts"] == 1
 
 
 def test_write_rejects_roundtrips_with_reasons(tmp_path):
