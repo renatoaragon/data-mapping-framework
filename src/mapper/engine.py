@@ -88,8 +88,34 @@ def run(df: pd.DataFrame, rules: BusinessRules) -> ResultData:
         "rejected_rows": int(len(rejected)),
         "failures_by_rule": failures_by_rule,
         "by_source": _summarize_by_source(out, passes),
+        "key_conflicts": int(len(detect_key_conflicts(out))),
     }
     return ResultData(valid=valid, rejected=rejected, report=report)
+
+
+def detect_key_conflicts(canonical: pd.DataFrame, key: str = "policy_id") -> pd.DataFrame:
+    """Keys that arrive from more than one source.
+
+    The same ``policy_id`` ingested from two platforms is a real multi-source
+    hazard -- which record wins? -- and it is invisible in a per-source view,
+    because each source looks fine on its own. Returns one row per conflicting
+    key with the sources it came from and how many rows, so the collision can
+    be resolved deliberately instead of by whichever row happened to land last.
+    """
+    cols = [key, "sources", "source_count", "row_count"]
+    if key not in canonical.columns or "source" not in canonical.columns:
+        return pd.DataFrame(columns=cols)
+
+    grouped = (
+        canonical.groupby(key)
+        .agg(
+            sources=("source", lambda s: sorted(set(s))),
+            source_count=("source", "nunique"),
+            row_count=("source", "size"),
+        )
+        .reset_index()
+    )
+    return grouped[grouped["source_count"] > 1].reset_index(drop=True)
 
 
 def _summarize_by_source(rows: pd.DataFrame, passes: pd.Series) -> dict:

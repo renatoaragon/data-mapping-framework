@@ -69,6 +69,13 @@ rule order) — an error report that only names the first violation forces one
 fix-resubmit cycle per rule; naming all of them lets the sender fix the whole
 row in one pass.
 
+You'll also see any **cross-source key conflicts**: a `policy_id` that arrived
+from more than one platform. Per-row validation can't catch this (each copy is
+valid on its own), and a per-source view can't either — only comparing keys
+across the stacked sources shows the collision, so it can be resolved
+deliberately instead of by whichever row landed last (`detect_key_conflicts`;
+the count is in `report["key_conflicts"]`).
+
 ## Run with Docker
 
 A container image is published to the GitHub Container Registry on every push:

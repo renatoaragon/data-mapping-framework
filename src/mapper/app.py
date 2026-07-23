@@ -4,7 +4,7 @@ import argparse
 
 import pandas as pd
 
-from mapper.engine import map_to_canonical, run, write_rejects
+from mapper.engine import detect_key_conflicts, map_to_canonical, run, write_rejects
 from mapper.policy_rules import PolicyRules
 from mapper.sample import load_sources
 
@@ -41,6 +41,11 @@ def main() -> None:
     if not result.rejected.empty:
         cols = ["source", "policy_id", "rejected_by"]
         print(result.rejected[cols].to_string(index=False))
+
+    conflicts = detect_key_conflicts(canonical)
+    if not conflicts.empty:
+        print(f"\n=== Cross-source key conflicts: {len(conflicts)} ===")
+        print(conflicts.to_string(index=False))
 
     print(f"\n=== Report ===\n{result.report}")
 
