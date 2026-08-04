@@ -118,6 +118,32 @@ the canonical schema, the transforms' coercion behavior, the computation and
 validation rules, and an end-to-end run across all four sources. CI runs the
 suite on every push.
 
+## Design principles
+
+Tools are the most disposable part of data engineering. pandas, DuckDB and the file
+formats on either side are all replaceable; the same framework would map JDBC
+sources or Avro onto the same canonical model with the same rules. What lasts is the
+shape: heterogeneous inputs reconciled to one schema before any logic runs, mapping
+expressed as data rather than branching code, and business rules as testable units.
+So this repo is organized around the model and the rules, not the readers that
+happen to feed them.
+
+This is the integration layer of a data platform: the step that turns messy,
+multi-system inputs into the single conformed model everything downstream relies on,
+the clean input a pipeline like
+[spark-retail-etl](https://github.com/renatoaragon/spark-retail-etl) or a modelling
+layer like
+[dbt-duckdb-analytics](https://github.com/renatoaragon/dbt-duckdb-analytics) assumes
+it already has. The principles it holds to:
+
+- **One canonical model, upstream of everything.** Every source conforms to it
+  before a single rule runs, so downstream code deals with one schema, never four.
+- **Mapping is data, not code.** Reconciliation lives in declarative `FieldMapping`s,
+  so a new source is one declaration and the engine never changes.
+- **Coerce, then reject with a reason.** Bad values become NA and are rejected by a
+  named rule, with every violation reported, instead of crashing the run or failing
+  on the first error.
+
 ## Design notes
 
 - **One canonical model** — every source conforms to it before any logic runs,
